@@ -1,0 +1,84 @@
+name: pnpm-release
+description: Create a release when the version in package.json differs from the latest tag
+inputs:
+  npm_token:
+    description: "npm authentication token"
+    required: false
+    default: ""
+  cliff_template:
+    description: "URL to git-cliff template configuration"
+    required: false
+    default: "https://raw.githubusercontent.com/jokelbaf/pnpm-release/master/cliff-template.toml"
+  package_path:
+    description: "Path to package.json file"
+    required: false
+    default: "package.json"
+
+runs:
+  using: composite
+  steps:
+    - name: Compare versions
+      id: compare-versions
+      run: |
+        PACKAGE_JSON="${{ inputs.package_path }}"
+
+        if [ $(git tag -l | wc -l) -eq 0 ]; then
+          echo "No tags found - proceeding with first release"
+          LOCAL_VERSION=$(node -p "require('./$PACKAGE_JSON').version")
+          echo "local_version=$LOCAL_VERSION" >> $GITHUB_OUTPUT
+          exit 0
+        fi
+        
+        REMOTE_VERSION=$(git describe --tags --abbrev=0 | sed 's/^v//')
+        LOCAL_VERSION=$(node -p "require('./$PACKAGE_JSON').version")
+        echo "Remote: $REMOTE_VERSION, Local: $LOCAL_VERSION"
+        
+        if [ "$REMOTE_VERSION" = "$LOCAL_VERSION" ]; then
+          echo "Versions match - skipping release"
+          exit 0
+        fi
+        
+        echo "local_version=$LOCAL_VERSION" >> $GITHUB_OUTPUT
+      shell: bash
+    
+    - name: Create local tag
+      if: steps.compare-versions.outputs.local_version != ''
+      run: git tag v${{ steps.compare-versions.outputs.local_version }}
+      shell: bash
+
+    - name: Generate changelog
+      if: steps.compare-versions.outputs.local_version != ''
+      uses: orhun/git-cliff-action@v4
+      with:
+        args: --latest --strip header --config-url ${{ inputs.cliff_template }}
+        version: v2.9.0
+      env:
+        GITHUB_REPO: ${{ github.repository }}
+      id: git-cliff
+
+    - name: Create release
+      if: steps.compare-versions.outputs.local_version != ''
+      uses: softprops/action-gh-release@v2
+      with:
+        body: ${{ steps.git-cliff.outputs.content }}
+        tag_name: v${{ steps.compare-versions.outputs.local_version }}
+
+    - name: Setup pnpm
+      if: steps.compare-versions.outputs.local_version != '' && inputs.npm_token != ''
+      uses: pnpm/action-setup@v4
+      with:
+        version: latest
+
+    - name: Setup Node.js
+      if: steps.compare-versions.outputs.local_version != '' && inputs.npm_token != ''
+      uses: actions/setup-node@v4
+      with:
+        node-version: 'lts/*'
+        registry-url: 'https://registry.npmjs.org'
+
+    - name: Publish to npm
+      if: steps.compare-versions.outputs.local_version != '' && inputs.npm_token != ''
+      run: pnpm publish --no-git-checks
+      shell: bash
+      env:
+        NODE_AUTH_TOKEN: ${{ inputs.npm_token }}
