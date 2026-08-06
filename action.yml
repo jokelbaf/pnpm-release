@@ -45,6 +45,34 @@ runs:
 
         echo "local_version=$LOCAL_VERSION" >> "$GITHUB_OUTPUT"
 
+    - name: Setup pnpm
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
+      uses: pnpm/action-setup@v6
+      with:
+        version: 11.x
+
+    - name: Setup Node.js
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    - name: Install dependencies
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
+      run: pnpm install --frozen-lockfile
+      shell: bash
+
+    - name: Build package
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
+      run: pnpm run --if-present build
+      shell: bash
+
+    - name: Publish to npm
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
+      run: pnpm publish --no-git-checks --provenance
+      shell: bash
+
     - name: Create local tag
       if: steps.compare-versions.outputs.local_version != ''
       shell: bash
@@ -67,21 +95,3 @@ runs:
       with:
         body: ${{ steps.git-cliff.outputs.content }}
         tag_name: v${{ steps.compare-versions.outputs.local_version }}
-
-    - name: Setup pnpm
-      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
-      uses: pnpm/action-setup@v4
-      with:
-        version: 11.x
-
-    - name: Setup Node.js
-      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
-      uses: actions/setup-node@v7
-      with:
-        node-version: 24
-        package-manager-cache: false
-
-    - name: Publish to npm
-      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
-      run: pnpm publish --no-git-checks --provenance
-      shell: bash
