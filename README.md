@@ -26,17 +26,36 @@ jobs:
 
 ## Publishing to npm
 
-To also publish your package to npm when a release is created, provide an npm token:
+To also publish your package to npm when a release is created, configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for your package and update your workflows accordingly:
 
 ```yaml
+name: Release
+on:
+  push:
+    branches: [main]  # your main branch
+    paths:
+      - 'package.json'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: jokelbaf/pnpm-release@master
         with:
-          npm_token: ${{ secrets.NPM_TOKEN }}
+          publish: true
 ```
 
 ## Inputs
 
-- `npm_token` (optional): npm authentication token for publishing to npm registry
+- `publish` (optional): Publish the package to npm using Trusted Publishing (default: false)
 - `cliff_template` (optional): URL to custom git-cliff template configuration
 - `package_path` (optional): Path to package.json file (default: `package.json`)
 
