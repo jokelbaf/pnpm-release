@@ -53,6 +53,8 @@ jobs:
           publish: true
 ```
 
+When `publish` is enabled, the action runs `pnpm install --frozen-lockfile` and `pnpm run --if-present build` before publishing, and only creates the tag and GitHub release after the publish succeeds.
+
 ## Inputs
 
 - `publish` (optional): Publish the package to npm using Trusted Publishing (default: false)
