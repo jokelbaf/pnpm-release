@@ -12,6 +12,11 @@ inputs:
     required: false
     default: "package.json"
 
+  publish:
+    description: "Publish the package to npm using Trusted Publishing"
+    required: false
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -64,19 +69,19 @@ runs:
         tag_name: v${{ steps.compare-versions.outputs.local_version }}
 
     - name: Setup pnpm
-      if: steps.compare-versions.outputs.local_version != ''
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
       uses: pnpm/action-setup@v4
       with:
         version: 11.x
 
     - name: Setup Node.js
-      if: steps.compare-versions.outputs.local_version != ''
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
       uses: actions/setup-node@v7
       with:
         node-version: 24
         package-manager-cache: false
 
     - name: Publish to npm
-      if: steps.compare-versions.outputs.local_version != ''
-      shell: bash
+      if: steps.compare-versions.outputs.local_version != '' && inputs.publish == 'true'
       run: pnpm publish --no-git-checks --provenance
+      shell: bash
